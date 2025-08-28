@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SflickTV Launcher V5</title>
+<style>
+body, html { margin:0; padding:0; border:0; font-family: Arial,sans-serif; background:#0f0f1a; color:#fff; overflow:hidden; height:100vh; }
+#splash-screen { position: fixed; width:100vw; height:100vh; background:#0a0a14; display:flex; flex-direction:column; justify-content:center; align-items:center; color:#6c5ce7; font-size:32px; z-index:9999;}
+#loader { margin-top:20px; width:200px; height:5px; background:#33334a; border-radius:5px; overflow:hidden; }
+#loader-bar { width:0%; height:100%; background:#6c5ce7; }
+
+.tv-container { display:none; flex-direction:column; width:100vw; height:100vh; background:#0a0a14; }
+
+.header { height:70px; background:#141423; display:flex; justify-content:space-between; align-items:center; padding:0 20px; border-bottom:1px solid #33334a; }
+.logo { font-size:24px; color:#6c5ce7; }
+.header-info { font-size:16px; color:#a0a0b0; }
+
+.main-content { flex:1; display:flex; overflow:hidden; }
+
+.sidebar { width:220px; background:#121220; padding:20px 0; display:flex; flex-direction:column; }
+.menu-item { padding:15px 20px; color:#c0c0d0; cursor:pointer; border-left:4px solid transparent; transition: all 0.2s; }
+.menu-item.active { background:#1a1a2e; color:#fff; border-left:4px solid #6c5ce7; }
+
+.apps-area { flex:1; padding:20px; display:flex; flex-direction:column; overflow:hidden; }
+.app-carousel { display:flex; overflow-x:auto; padding-bottom:10px; scroll-behavior:smooth; }
+.app-card { width:140px; height:140px; flex-shrink:0; margin-right:15px; background:#1e1e2d; text-align:center; border-radius:12px; cursor:pointer; padding:15px 10px; transition: all 0.2s; border:2px solid transparent; }
+.app-card.highlight { border:2px solid #6c5ce7; box-shadow:0 0 15px #6c5ce7; background:#25253a; transform:scale(1.05); }
+.app-icon { width:60px; height:60px; margin:0 auto 10px; border-radius:12px; background-size:cover; background-position:center; }
+
+.section-title { font-size:20px; margin:20px 0 10px 0; color:#fff; border-left:3px solid #6c5ce7; padding-left:10px; }
+
+.footer { height:50px; background:#141423; display:flex; align-items:center; padding:0 20px; border-top:1px solid #33334a; font-size:14px; color:#a0a0b0; }
+
+#iframe-app { position:absolute; top:70px; left:220px; width:calc(100% - 220px); height:calc(100% - 120px); border:none; display:none; z-index:5000; }
+</style>
+</head>
+<body>
+
+<!-- Splash -->
+<div id="splash-screen">
+    <div>Carregando SflickTV...</div>
+    <div id="loader"><div id="loader-bar"></div></div>
+</div>
+
+<!-- Launcher -->
+<div class="tv-container">
+    <div class="header">
+        <div class="logo">SflickTV</div>
+        <div class="header-info">
+            <span id="current-time">00:00</span> | 
+            <span id="current-date">Seg, 01 Jan</span>
+        </div>
+    </div>
+
+    <div class="main-content">
+        <div class="sidebar">
+            <div class="menu-item active">Início</div>
+            <div class="menu-item">Vídeos</div>
+            <div class="menu-item">Música</div>
+            <div class="menu-item">Jogos</div>
+            <div class="menu-item">Aplicativos</div>
+            <div class="menu-item">Configurações</div>
+        </div>
+
+        <div class="apps-area">
+            <h2 class="section-title">Vídeos</h2>
+            <div class="app-carousel">
+                <div class="app-card" data-app="youtube"><div class="app-icon" style="background-image:url('https://upload.wikimedia.org/wikipedia/commons/b/b8/YouTube_Logo_2017.svg');"></div>YouTube</div>
+                <div class="app-card" data-app="netflix"><div class="app-icon" style="background-image:url('https://upload.wikimedia.org/wikipedia/commons/0/08/Netflix_2015_logo.svg');"></div>Netflix</div>
+                <div class="app-card" data-app="prime"><div class="app-icon" style="background-image:url('https://upload.wikimedia.org/wikipedia/commons/f/f1/Prime_Video.png');"></div>Prime Video</div>
+            </div>
+
+            <h2 class="section-title">Música</h2>
+            <div class="app-carousel">
+                <div class="app-card" data-app="spotify"><div class="app-icon" style="background-image:url('https://upload.wikimedia.org/wikipedia/pt/8/84/Spotify_icon.svg');"></div>Spotify</div>
+                <div class="app-card" data-app="radio"><div class="app-icon" style="background-image:url('https://upload.wikimedia.org/wikipedia/commons/4/4b/Radio_icon.svg');"></div>Rádio</div>
+            </div>
+
+            <h2 class="section-title">Jogos</h2>
+            <div class="app-carousel">
+                <div class="app-card" data-app="basquet-random"><div class="app-icon" style="background-image:url('https://cdn-icons-png.flaticon.com/512/66/66236.png'); background-size: 80%; background-color: #ff6b6b;"></div>Basquet Random</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="footer">
+        Use setas para navegar | Enter para selecionar | Back para voltar
+    </div>
+</div>
+
+<iframe id="iframe-app"></iframe>
+
+<script>
+var currentSection=0,currentMenuIndex=0,currentAppIndex=0;
+var appCards=document.querySelectorAll('.app-card');
+var menuItems=document.querySelectorAll('.menu-item');
+var iframeApp=document.getElementById('iframe-app');
+
+function init(){
+    updateDateTime();
+    setInterval(updateDateTime,60000);
+    updateNavigation();
+
+    for(var i=0;i<appCards.length;i++){
+        appCards[i].onclick=function(){
+            var app=this.getAttribute('data-app');
+            openApp(app);
+        };
+    }
+}
+
+function updateDateTime(){
+    var now=new Date();
+    var time=now.getHours()+':' + (now.getMinutes()<10?'0':'')+now.getMinutes();
+    var days=['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'];
+    var months=['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
+    document.getElementById('current-time').textContent=time;
+    document.getElementById('current-date').textContent=days[now.getDay()]+', '+now.getDate()+' '+months[now.getMonth()];
+}
+
+function updateNavigation(){
+    for(var i=0;i<menuItems.length;i++){menuItems[i].className='menu-item';}
+    for(var j=0;j<appCards.length;j++){appCards[j].className='app-card';}
+    if(currentSection===0){menuItems[currentMenuIndex].className='menu-item active';}
+    else{if(appCards.length>0){appCards[currentAppIndex].className='app-card highlight'; try{appCards[currentAppIndex].scrollIntoView({behavior:"smooth",inline:"center"});}catch(e){}}}
+}
+
+document.onkeydown=function(e){
+    e=e||window.event;
+    var key=e.keyCode||e.which;
+
+    // Enter
+    if(key===13){
+        if(currentSection!==0 && appCards.length>0){ openApp(appCards[currentAppIndex].getAttribute('data-app')); }
+        return;
+    }
+
+    // Backspace
+    if(key===8){
+        closeApp();
+        currentSection=0; updateNavigation();
+        return;
+    }
+
+    if(currentSection===0){ // Menu
+        if(key===40){currentMenuIndex=(currentMenuIndex+1)%menuItems.length;}
+        else if(key===38){currentMenuIndex=(currentMenuIndex-1+menuItems.length)%menuItems.length;}
+        else if(key===39){ currentSection=1; currentAppIndex=0; }
+    } else { // Apps
+        if(key===39){currentAppIndex=(currentAppIndex+1)%appCards.length;}
+        else if(key===37){if(currentAppIndex===0){currentSection=0;} else{currentAppIndex--;}}
+        else if(key===40){currentAppIndex=(currentAppIndex+3)%appCards.length;}
+        else if(key===38){if(currentAppIndex<3){currentSection=0;} else{currentAppIndex=(currentAppIndex-3)%appCards.length;}}
+    }
+
+    updateNavigation();
+};
+
+function openApp(appName){
+    var appUrls={
+        youtube:'https://www.youtube.com/tv',
+        netflix:'https://www.netflix.com',
+        prime:'https://www.primevideo.com',
+        spotify:'https://open.spotify.com',
+        radio:'https://onlineradiobox.com',
+        'basquet-random':'https://astounding-chebakia-27a49a.netlify.app'
+    };
+    if(appUrls[appName]){
+        iframeApp.src = appUrls[appName];
+        iframeApp.style.display='block';
+    }
+}
+
+function closeApp(){
+    iframeApp.style.display='none';
+    iframeApp.src='';
+}
+
+// Splash Loader
+function splashLoader(){
+    var loaderBar=document.getElementById('loader-bar');
+    var width=0;
+    var interval=setInterval(function(){
+        width+=1;
+        loaderBar.style.width=width+'%';
+        if(width>=100){
+            clearInterval(interval);
+            document.getElementById('splash-screen').style.display='none';
+            document.querySelector('.tv-container').style.display='flex';
+            init();
+        }
+    },30);
+}
+window.onload=splashLoader;
+</script>
+
+</body>
+</html>
